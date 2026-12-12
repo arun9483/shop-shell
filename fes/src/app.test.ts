@@ -7,8 +7,10 @@ import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { brandFromEnv } from './brand.js';
 
 const version = { name: 'fes', version: '0.1.0', commit: 'test', buildTime: 'now' };
+const brand = brandFromEnv({ BRAND_NAME: 'orga', BRAND_SEED: '#0284c7' });
 
 let backend: Server;
 let backendUrl: string;
@@ -39,7 +41,7 @@ afterAll(() => {
   rmSync(clientDist, { recursive: true, force: true });
 });
 
-const app = () => createApp({ backendUrl, clientDist, version, backendTimeoutMs: 1000 });
+const app = () => createApp({ backendUrl, clientDist, version, brand, backendTimeoutMs: 1000 });
 
 describe('shell FES API', () => {
   it('forwards the greeting from its backend', async () => {
@@ -98,6 +100,7 @@ describe('shell FES health', () => {
       backendUrl: 'http://localhost:1',
       clientDist,
       version,
+      brand,
       backendTimeoutMs: 1000,
     });
     expect((await request(down).get('/health/ready')).status).toBe(503);
@@ -119,6 +122,7 @@ describe('shell FES backend auth', () => {
       backendUrl: url,
       clientDist,
       version,
+      brand,
       backendTimeoutMs: 1000,
       backendHeaders: () => Promise.resolve({ Authorization: 'Bearer token-123' }),
     });
@@ -139,7 +143,7 @@ describe('login marker on the page (MVP-2)', () => {
     const off = await request(app()).get('/catalog');
     expect(off.text).not.toContain('shop-login');
     const on = await request(
-      createApp({ backendUrl, clientDist, version, backendTimeoutMs: 1000, auth }),
+      createApp({ backendUrl, clientDist, version, brand, backendTimeoutMs: 1000, auth }),
     ).get('/catalog');
     expect(on.status).toBe(200);
     expect(on.text).toContain('<meta name="shop-login" content="on">');
@@ -157,13 +161,21 @@ describe('public settings on the page (MVP-3 phase 2)', () => {
     '<script type="application/json" id="app-config">' +
     '{"newRelicApplicationId":"42","newRelicBrowserKey":"browser-\\u003c/script>"}</script>';
 
-  // The test page has no </head>, so the settings go right after the doctype, before anything else.
+  // The test page has no </head>, so the brand and the settings go right after the doctype.
   it('are in the head, escaped, with login on or off', async () => {
-    const off = createApp({ backendUrl, clientDist, version, backendTimeoutMs: 1000, pageConfig });
+    const off = createApp({
+      backendUrl,
+      clientDist,
+      version,
+      brand,
+      backendTimeoutMs: 1000,
+      pageConfig,
+    });
     const on = createApp({
       backendUrl,
       clientDist,
       version,
+      brand,
       backendTimeoutMs: 1000,
       auth,
       pageConfig,
@@ -171,16 +183,56 @@ describe('public settings on the page (MVP-3 phase 2)', () => {
     for (const server of [off, on]) {
       const page = await request(server).get('/help');
       expect(page.status).toBe(200);
-      expect(page.text.startsWith(`<!doctype html>${script}`)).toBe(true);
+      expect(page.text.startsWith(`<!doctype html>${brand.link}${script}`)).toBe(true);
       expect(page.text.match(/<\/script>/g)?.length).toBe(
         (page.text.match(/<script/g) ?? []).length,
       );
     }
   });
 
-  it('leave the page unchanged when there are none', async () => {
+  it('leave the page as built, with only the brand added, when there are none', async () => {
     const page = await request(app()).get('/help');
-    expect(page.text).toBe(readFileSync(join(clientDist, 'index.html'), 'utf8'));
+    expect(page.text).toBe(
+      readFileSync(join(clientDist, 'index.html'), 'utf8').replace(
+        '<!doctype html>',
+        `<!doctype html>${brand.link}`,
+      ),
+    );
+  });
+});
+
+describe('the brand (MVP-4)', () => {
+  // A gate that sends every page to log in, as with an expired login.
+  const toLogin: express.RequestHandler = (_req, res) => {
+    res.redirect(302, '/auth/login');
+  };
+  const auth = { login: express.Router(), page: toLogin, api: toLogin };
+
+  it('is linked once from every page, in the head', async () => {
+    for (const path of ['/', '/help', '/catalog/42']) {
+      const page = await request(app()).get(path);
+      expect(page.text.split(brand.link)).toHaveLength(2);
+      expect(page.text.indexOf(brand.link)).toBeLessThan(page.text.indexOf('<title>'));
+    }
+  });
+
+  it('is served at its hashed path as immutable CSS, with login on or off', async () => {
+    const on = createApp({ backendUrl, clientDist, version, brand, backendTimeoutMs: 1000, auth });
+    for (const server of [app(), on]) {
+      const res = await request(server).get(brand.path);
+      expect(res.status).toBe(200);
+      expect(res.headers['content-type']).toMatch(/^text\/css/);
+      expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+      expect(res.text).toBe(brand.css);
+    }
+  });
+
+  it('answers any other path under /brand/ with 404, not the app', async () => {
+    for (const path of ['/brand/0123456789abcdef.css', '/brand/', '/brand/x']) {
+      const res = await request(app()).get(path);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain('<title>Shell</title>');
+    }
   });
 });
 
@@ -192,7 +244,7 @@ describe('missing files are never pages (MVP-2 verification, F3)', () => {
   const auth = { login: express.Router(), page: toLogin, api: toLogin };
 
   it('answers a missing file with 404, not the app, with login on or off', async () => {
-    const on = createApp({ backendUrl, clientDist, version, backendTimeoutMs: 1000, auth });
+    const on = createApp({ backendUrl, clientDist, version, brand, backendTimeoutMs: 1000, auth });
     for (const server of [app(), on]) {
       const res = await request(server).get('/favicon.ico');
       expect(res.status).toBe(404);

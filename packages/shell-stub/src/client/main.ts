@@ -2,7 +2,7 @@
 // loads, single-spa, and the element the MFE mounts into. The MFE runs unchanged, through the same
 // lifecycles and `domElement` prop as in the Shell.
 import '@arun-dev/tokens/base';
-import '@arun-dev/tokens/brands/arun';
+// No brand here: the stub's server links the brand stylesheet from the page, as the Shell FES does (MVP-4).
 import '@arun-dev/ui/components.css';
 import '@arun-dev/tokens/primitives/fonts';
 // The Shell's own page-wide styles, so a standalone MFE looks as it does in the Shell.

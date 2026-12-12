@@ -74,3 +74,35 @@ export async function untilUp(url: string): Promise<void> {
   }
   throw new Error(`${url} did not start`);
 }
+
+/** The brand values a page resolves: font, accent colour and link colour. */
+export function brand(page: Page) {
+  return page.evaluate(() => {
+    const probe = document.createElement('a');
+    probe.className = 'link';
+    document.body.append(probe);
+    const values = {
+      font: getComputedStyle(document.body).fontFamily.split(',')[0],
+      accent: getComputedStyle(document.documentElement).getPropertyValue('--color-text-accent'),
+      link: getComputedStyle(probe).color,
+      interLoaded: [...document.fonts].some((f) => f.family === 'Inter' && f.status === 'loaded'),
+    };
+    probe.remove();
+    return values;
+  });
+}
+
+/** A brand palette shade on the page's `:root`, e.g. `700`, as `#rrggbb` (MVP-4). */
+export function brandShade(page: Page, shade = 700): Promise<string> {
+  return page.evaluate(
+    (s) => getComputedStyle(document.documentElement).getPropertyValue(`--color-brand-${s}`).trim(),
+    shade,
+  );
+}
+
+/** The same shade in a brand stylesheet's `:root`. */
+export function shadeIn(css: string, shade = 700): string {
+  const found = new RegExp(`--color-brand-${shade}: (#[0-9a-f]{6});`).exec(css)?.[1];
+  if (!found) throw new Error(`No --color-brand-${shade} in the stylesheet`);
+  return found;
+}

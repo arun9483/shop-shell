@@ -4,12 +4,14 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { NewRelicConfig } from '../config.js';
 import { createApp } from './app.js';
+import { resolveBrand } from './brand.js';
 import { listen } from './listen.js';
 import { resolveSettings } from './settings.js';
 import { startVite, viteMiddleware } from './vite.js';
 
 const usage = `Usage: shell-stub --name <mfe> --mfe-url <url> [--port <port>] [--route <path>]
-                  [--env-file <file>] [--dev [--dev-root <dir>] [--dev-entry <path>]]
+                  [--brand-name <name> --brand-seed <#rrggbb>] [--env-file <file>]
+                  [--dev [--dev-root <dir>] [--dev-entry <path>]]
 
 Runs one shop MFE standalone at http://localhost:<port>/<mfe>.
 
@@ -17,6 +19,10 @@ Runs one shop MFE standalone at http://localhost:<port>/<mfe>.
   --mfe-url   the MFE's FES (e.g. http://localhost:3002)
   --port      the stub's port (default 3100); 0 picks any free port
   --route     the MFE's route (default /<name>)
+  --brand-name, --brand-seed
+              a tenant's brand, as its Shell FES makes it from BRAND_NAME and BRAND_SEED:
+              createBrand() of a name ([a-z][a-z0-9-]*) and a seed colour (#rrggbb), both or
+              neither; neither gives the arun brand
   --env-file  a .env file with the New Relic browser keys (optional):
               NEW_RELIC_ACCOUNT_ID, NEW_RELIC_TRUST_KEY, NEW_RELIC_AGENT_ID,
               NEW_RELIC_BROWSER_LICENSE_KEY, NEW_RELIC_BROWSER_APPLICATION_ID
@@ -26,7 +32,7 @@ Runs one shop MFE standalone at http://localhost:<port>/<mfe>.
   --dev-entry the entry in that project's source, for --dev (default src/entry.tsx)
 
 Environment (overrides the flags, e.g. for other ports on one machine; can be in --env-file):
-  SHELL_STUB_PORT, SHELL_STUB_MFE_URL`;
+  SHELL_STUB_PORT, SHELL_STUB_MFE_URL, SHELL_STUB_BRAND_NAME, SHELL_STUB_BRAND_SEED`;
 
 const { values } = parseArgs({
   options: {
@@ -34,6 +40,8 @@ const { values } = parseArgs({
     'mfe-url': { type: 'string' },
     port: { type: 'string' },
     route: { type: 'string' },
+    'brand-name': { type: 'string' },
+    'brand-seed': { type: 'string' },
     'env-file': { type: 'string' },
     dev: { type: 'boolean', default: false },
     'dev-root': { type: 'string', default: 'client' },
@@ -75,6 +83,13 @@ const settings = (() => {
   }
 })();
 const { mfeUrl } = settings;
+const brand = (() => {
+  try {
+    return resolveBrand({ name: values['brand-name'], seed: values['brand-seed'] }, process.env);
+  } catch (error) {
+    return fail(error);
+  }
+})();
 const monitoring = newRelic();
 const server = createServer();
 const devRoot = resolve(values['dev-root']);
@@ -86,6 +101,7 @@ server.on(
     name,
     routePrefix: values.route ?? `/${name}`,
     mfeUrl,
+    brand,
     clientDir: join(import.meta.dirname, '..', 'client'),
     ...(monitoring ? { newRelic: monitoring } : {}),
     ...(vite ? { devMiddleware: viteMiddleware(vite), devEntry: values['dev-entry'] } : {}),
@@ -101,3 +117,5 @@ if (vite) {
   console.log(`  /mfe/${name}, /api/${name} -> ${mfeUrl}`);
 }
 console.log(`  New Relic browser agent: ${monitoring ? 'on' : 'off'}`);
+const brandName = process.env.SHELL_STUB_BRAND_NAME || values['brand-name'];
+console.log(`  Brand: ${brandName ?? 'arun (default)'}`);

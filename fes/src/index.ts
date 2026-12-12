@@ -9,6 +9,7 @@ import {
 import { keycloakAdapter } from '@arun-dev/server/auth/keycloak';
 import { backendAuth, closeOnSignal, readVersion, requiredEnv } from '@arun-dev/server/http';
 import { createApp, type FesAuth } from './app.js';
+import { brandFromEnv } from './brand.js';
 import { publicConfig } from './public-config.js';
 
 const port = Number(process.env.PORT ?? 3001);
@@ -40,8 +41,11 @@ function login(): FesAuth | undefined {
   return { login: routes, page: gate.page, api: gate.api };
 }
 
+// The tenant's brand (MVP-4), checked first: bad brand settings stop the FES before it listens.
+const brand = brandFromEnv();
 const auth = login();
 const server = createApp({
+  brand,
   backendUrl,
   clientDist,
   version: readVersion(import.meta.dirname),

@@ -135,6 +135,9 @@ importers:
       '@arun-dev/server':
         specifier: 1.0.0
         version: 1.0.0(express@5.3.0(supports-color@10.2.2))(jose@6.2.17)(newrelic@14.8.0(supports-color@10.2.2))(openid-client@6.8.9)
+      '@arun-dev/tokens':
+        specifier: 'catalog:'
+        version: 1.0.0
       express:
         specifier: 5.3.0
         version: 5.3.0(supports-color@10.2.2)
@@ -200,6 +203,9 @@ importers:
 
   packages/shell-stub:
     dependencies:
+      '@arun-dev/tokens':
+        specifier: 'catalog:'
+        version: 1.0.0
       express:
         specifier: 5.3.0
         version: 5.3.0(supports-color@10.2.2)
@@ -210,9 +216,6 @@ importers:
       '@arun-dev/headless':
         specifier: 'catalog:'
         version: 4.28.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@arun-dev/tokens':
-        specifier: 'catalog:'
-        version: 1.0.0
       '@arun-dev/ui':
         specifier: 'catalog:'
         version: 5.14.2(@arun-dev/headless@4.28.1(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -252,6 +255,9 @@ importers:
 
   tests/e2e:
     devDependencies:
+      '@arun-dev/tokens':
+        specifier: 'catalog:'
+        version: 1.0.0
       '@axe-core/playwright':
         specifier: 4.14.0
         version: 4.14.0(playwright-core@1.64.1)

@@ -59,6 +59,22 @@ in the Shell, so the MFE can be checked in every theme without the Shell. The ch
 browser for the stub's origin and applied before the first paint. The MFE needs nothing for it: the
 brand's colour tokens follow `data-theme` on `<html>`.
 
+### Brand
+
+The stub uses the `arun` brand unless given a tenant's (MVP-4). `--brand-name` and `--brand-seed` give
+the brand the Shell FES makes from that tenant's `BRAND_NAME` and `BRAND_SEED`: `createBrand()` from
+`@arun-dev/tokens`, linked from the page as `/brand/<hash>.css`. The MFE looks as it does in that
+tenant's Shell, in every theme and in development mode too:
+
+```sh
+pnpm standalone -- --brand-name orga --brand-seed '#0284c7'
+pnpm standalone:dev -- --brand-name orga --brand-seed '#0284c7'
+```
+
+`SHELL_STUB_BRAND_NAME` and `SHELL_STUB_BRAND_SEED` override the flags, and can go in `--env-file`. Both
+are given, or neither. A name outside `[a-z][a-z0-9-]*` (at most 32 characters) or a seed that is not
+`#rrggbb` stops the stub at start. The MFE needs nothing for it: it reads only the semantic tokens.
+
 ## Development mode (HMR)
 
 With `--dev`, the stub runs the MFE's own Vite (from the MFE's `node_modules`, with its

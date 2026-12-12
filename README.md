@@ -41,6 +41,13 @@ image; `deploy/upload-sourcemaps.sh` uploads them for one tenant (`PUBLIC_ORIGIN
 `NEW_RELIC_BROWSER_APP_ID`), and `deploy/build.sh` runs it when `PUBLIC_ORIGIN` is set. The Keycloak login
 URLs come from `$(env:PUBLIC_ORIGIN)` and `$(env:DEV_ORIGIN)`, the realm from `$(env:OIDC_REALM)`.
 
+**A brand per tenant** (MVP-4). The brand is not in the bundle either. The FES links one stylesheet from
+every page, `/brand/<hash>.css`: the published `arun` brand when `BRAND_NAME` and `BRAND_SEED` are unset,
+otherwise `createBrand({ name, seed })` from `@arun-dev/tokens`, made once at start (`fes/src/brand.ts`).
+Both are set, or neither; a name outside `[a-z][a-z0-9-]*` (at most 32 characters) or a seed that is not
+`#rrggbb` stops the FES at start. MFEs read only the semantic tokens, so they follow the page's brand with
+no change. Standalone, the Shell stub takes the same brand with `--brand-name` and `--brand-seed`.
+
 Catalog and Cart run from their own repositories on ports `3002` and `3003`. Until they do, their
 routes show the Shell's fallback.
 
