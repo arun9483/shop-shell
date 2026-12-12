@@ -1,6 +1,16 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { externalOrigin, origin, ports } from '../mfes.js';
-import { expectNoAxeViolations, origins, scripts, traceId, traceparent } from './helpers.js';
+import {
+  brandShade,
+  expectNoAxeViolations,
+  origins,
+  scripts,
+  shadeIn,
+  traceId,
+  traceparent,
+} from './helpers.js';
 
 test.describe('lazy loading', () => {
   test('/ loads the home chunk but no other feature and no MFE code', async ({ page }) => {
@@ -164,6 +174,34 @@ test.describe('theme', () => {
       await expectNoAxeViolations(page);
     });
   }
+});
+
+test.describe('brand (MVP-4)', () => {
+  // The default tenant: no brand settings, so the published arun brand, as before MVP-4.
+  const arun = readFileSync(
+    fileURLToPath(import.meta.resolve('@arun-dev/tokens/brands/arun')),
+    'utf8',
+  );
+
+  test('the page links one brand stylesheet, the arun brand, unchanged', async ({
+    page,
+    request,
+  }) => {
+    const html = await (await request.get('/')).text();
+    const links = [
+      ...html.matchAll(/<link rel="stylesheet" href="(\/brand\/[0-9a-f]{16}\.css)">/g),
+    ];
+    expect(links).toHaveLength(1);
+    const path = links[0]?.[1] ?? '';
+    expect(html.indexOf(path)).toBeLessThan(html.indexOf('</head>'));
+    const css = await request.get(path);
+    expect(css.headers()['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(await css.text()).toBe(arun);
+
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Home' })).toBeVisible();
+    expect(await brandShade(page)).toBe(shadeIn(arun));
+  });
 });
 
 test.describe('accessibility', () => {

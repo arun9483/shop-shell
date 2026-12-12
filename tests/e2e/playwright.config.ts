@@ -58,6 +58,7 @@ export default defineConfig({
             ? [
                 'readiness.spec.ts',
                 'standalone.spec.ts',
+                'brand.spec.ts',
                 'swap.spec.ts',
                 'sso.spec.ts',
                 'idp-down.spec.ts',

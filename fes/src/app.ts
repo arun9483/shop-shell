@@ -14,6 +14,7 @@ import {
   appConfigScript,
   type AppConfigValue,
 } from '@arun-dev/server/http';
+import type { Brand } from './brand.js';
 
 /** Login for the shop (MVP-2), when `AUTH_ENABLED=true`. */
 export interface FesAuth {
@@ -42,6 +43,8 @@ export interface FesConfig {
    * allowed fields of `publicConfig()`. None: the page is the built file, unchanged.
    */
   pageConfig?: Record<string, AppConfigValue>;
+  /** The tenant's brand stylesheet (MVP-4), linked from every page: `brandFromEnv()`. */
+  brand: Brand;
 }
 
 const NO_CACHE = 'no-cache';
@@ -75,6 +78,7 @@ export function createApp({
   backendHeaders = noBackendAuth,
   auth,
   pageConfig = {},
+  brand,
 }: FesConfig): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -125,22 +129,29 @@ export function createApp({
       },
     }),
   );
+  // The brand (MVP-4): one stylesheet, at a path that changes with its content. Public, as the
+  // client's own files are.
+  app.get(brand.path, (_req, res) => {
+    res.set('Cache-Control', IMMUTABLE).type('text/css').send(brand.css);
+  });
   // Missing files are 404s, not the app shell.
   app.use('/assets', notFound);
+  app.use('/brand', notFound);
   // Pages have no file extension. A missing file anywhere else (e.g. /favicon.ico) is a plain 404 too:
   // never the app, and never through the login gate, where an expired login would start a login
   // round-trip in the background for an image request (MVP-2 verification, F3).
   app.get(/\.[^/]+$/, notFound);
   // Every other GET is a client route, including deep links into MFEs: logged in only, with auth on.
-  // The page carries the public settings, and says login is on, so the client asks for the user only
-  // then: with login off it makes no extra request (MVP-1). Read once: the client's files change only
-  // with a deploy.
+  // The page links the brand in its head: a stylesheet there blocks the first paint, so the page never
+  // shows another brand. The client's own stylesheets declare no brand or semantic tokens. It carries the public settings, and says login
+  // is on, so the client asks for the user only then: with login off it makes no extra request (MVP-1).
+  // Read once: the client's files change only with a deploy.
   const config = Object.keys(pageConfig).length > 0 ? appConfigScript(pageConfig) : '';
   let page: string | undefined;
   const sendPage: express.RequestHandler = (_req, res) => {
     page ??= inHead(
       readFileSync(join(clientDist, 'index.html'), 'utf8'),
-      `${config}${auth ? LOGIN_MARKER : ''}`,
+      `${brand.link}${config}${auth ? LOGIN_MARKER : ''}`,
     );
     res.set('Cache-Control', NO_CACHE).type('html').send(page);
   };

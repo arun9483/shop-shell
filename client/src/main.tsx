@@ -1,7 +1,7 @@
 // Monitoring starts first so it sees every error.
 import './monitoring';
 import '@arun-dev/tokens/base';
-import '@arun-dev/tokens/brands/arun';
+// No brand here: the FES links the tenant's brand stylesheet from the page (MVP-4).
 import '@arun-dev/ui/components.css';
 // Fonts are the app's to load (the tokens leave out @font-face); then the page-wide base styles.
 import '@arun-dev/tokens/primitives/fonts';

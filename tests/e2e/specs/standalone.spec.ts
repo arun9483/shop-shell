@@ -1,9 +1,17 @@
 // Standalone mode: each MFE runs on the Shell stub (@arun-shop/shell-stub, built from
 // packages/shell-stub), with its own FES and backend and no Shell app.
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { mfes, ports } from '../mfes.js';
-import { expectNoAxeViolations, origins, scripts, start, stopAll, untilUp } from './helpers.js';
+import {
+  brand,
+  expectNoAxeViolations,
+  origins,
+  scripts,
+  start,
+  stopAll,
+  untilUp,
+} from './helpers.js';
 
 const stubDir = resolve(import.meta.dirname, '../../../packages/shell-stub');
 
@@ -13,23 +21,6 @@ const stubDir = resolve(import.meta.dirname, '../../../packages/shell-stub');
 test.describe.configure({ mode: 'default' });
 
 test.afterAll(stopAll);
-
-/** The brand values a page resolves: font, accent colour and link colour. */
-function brand(page: Page) {
-  return page.evaluate(() => {
-    const probe = document.createElement('a');
-    probe.className = 'link';
-    document.body.append(probe);
-    const values = {
-      font: getComputedStyle(document.body).fontFamily.split(',')[0],
-      accent: getComputedStyle(document.documentElement).getPropertyValue('--color-text-accent'),
-      link: getComputedStyle(probe).color,
-      interLoaded: [...document.fonts].some((f) => f.family === 'Inter' && f.status === 'loaded'),
-    };
-    probe.remove();
-    return values;
-  });
-}
 
 for (const [index, mfe] of mfes.entries()) {
   const { name } = mfe;

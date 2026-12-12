@@ -7,6 +7,9 @@ import express from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from './app.js';
+import { resolveBrand } from './brand.js';
+
+const brand = resolveBrand({ name: 'orga', seed: '#0284c7' }, {});
 
 let upstream: Server;
 let mfeUrl: string;
@@ -35,7 +38,8 @@ afterAll(() => {
   rmSync(clientDir, { recursive: true, force: true });
 });
 
-const stub = () => createApp({ name: 'catalog', routePrefix: '/catalog', mfeUrl, clientDir });
+const stub = () =>
+  createApp({ name: 'catalog', routePrefix: '/catalog', mfeUrl, clientDir, brand });
 
 describe('shell stub', () => {
   it.each(['/mfe/catalog/entry.js', '/api/catalog/products', '/api/catalog', '/api/catalog?x=1'])(
@@ -69,7 +73,7 @@ describe('shell stub', () => {
   });
 
   it('cannot be broken out of its config script', async () => {
-    const app = createApp({ name: '</script><b>', routePrefix: '/x', mfeUrl, clientDir });
+    const app = createApp({ name: '</script><b>', routePrefix: '/x', mfeUrl, clientDir, brand });
     const res = await request(app).get('/');
     expect(res.text).not.toContain('</script><b>');
   });
@@ -87,6 +91,7 @@ describe('shell stub in development mode', () => {
         res.json({ from: 'vite', path: req.originalUrl });
       },
       clientDir,
+      brand,
     });
 
   it('serves MFE files from Vite, with the base still in the path, and the API from the FES', async () => {
@@ -102,5 +107,33 @@ describe('shell stub in development mode', () => {
   it('tells the page which source entry to load', async () => {
     const res = await request(devStub()).get('/catalog');
     expect(res.text).toContain('"devEntry":"src/entry.tsx"');
+  });
+});
+
+describe('shell stub brand (MVP-4)', () => {
+  it('links the brand once from every page, before its config', async () => {
+    for (const path of ['/', '/catalog', '/catalog/mug']) {
+      const res = await request(stub()).get(path);
+      expect(res.text.split(brand.link)).toHaveLength(2);
+      expect(res.text).toContain(
+        `${brand.link}<script type="application/json" id="shell-stub-config">`,
+      );
+    }
+  });
+
+  it('serves the brand at its hashed path as immutable CSS', async () => {
+    const res = await request(stub()).get(brand.path);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toMatch(/^text\/css/);
+    expect(res.headers['cache-control']).toBe('public, max-age=31536000, immutable');
+    expect(res.text).toBe(brand.css);
+  });
+
+  it('answers any other path under /brand/ with 404, not the page', async () => {
+    for (const path of ['/brand/0123456789abcdef.css', '/brand/', '/brand/x']) {
+      const res = await request(stub()).get(path);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain('shell-stub-config');
+    }
   });
 });
